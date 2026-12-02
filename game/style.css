@@ -1,0 +1,545 @@
+/* DEADLINE — Soldiers vs Zombies: night-siege cabinet styling. Near-black
+   ground, toxic green zombies, muzzle-flash orange, monospace HUD so the
+   score, base HP and stage number read at a glance even when the
+   screenshots are shrunk. */
+html, body {
+  margin: 0; padding: 0; min-height: 100%;
+  background: #05070a;
+  font-family: 'Courier New', ui-monospace, monospace;
+  color: #dff5d8;
+  /* Phones: no pull-to-refresh while playing, no double-tap zoom delay. */
+  overscroll-behavior: none;
+}
+button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#wrap {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; padding: 8px; box-sizing: border-box;
+}
+#stage {
+  position: relative;
+  width: min(96vw, 960px);
+  aspect-ratio: 960 / 640;
+}
+#game {
+  width: 100%; height: 100%; display: block; touch-action: none;
+  background: #0a0f1e;
+  border: 2px solid #2b3a2b;
+}
+
+/* ---- HUD ---- */
+#hud {
+  position: absolute; top: 0; left: 0; right: 0;
+  display: grid; grid-template-columns: 1fr auto 1fr;
+  padding: 8px 14px; pointer-events: none;
+  text-shadow: 0 0 8px rgba(126, 231, 135, 0.8);
+  font-size: 15px;
+}
+#hud-left { text-align: left; }
+#hud-center { text-align: center; }
+#hud-right { text-align: right; }
+#hud-score { font-size: 30px; font-weight: bold; color: #ffe66d; }
+#hud-chain {
+  display: block; font-size: 15px; font-weight: bold; color: #80ed99;
+  min-height: 18px;
+}
+#hud-base { color: #7ee787; font-weight: bold; }
+#hud-stage, #hud-coins { margin-left: 12px; font-weight: bold; }
+#btn-pause-hud, #btn-incoming-hud {
+  pointer-events: auto; font: inherit; font-size: 15px; font-weight: bold;
+  margin-left: 10px; padding: 2px 10px; cursor: pointer; min-height: 32px;
+  background: rgba(5, 8, 6, 0.7); color: #7ee787; border: 2px solid #7ee787;
+}
+#btn-pause-hud:hover, #btn-incoming-hud:hover { background: #1a3a18; }
+#btn-incoming-hud { font-size: 13px; padding: 2px 7px; }
+#hud-coins { color: #ffb703; }
+/* Kill/remaining counter — pinned to the field's bottom-right corner
+   (direct child of #stage, absolute). Small 12px text, pointer-events
+   none so it never blocks deploy/throw taps on the field. Faint dark
+   backing + shadow keep it readable over the lane art. */
+#hud-kills {
+  position: absolute; right: 8px; bottom: 6px; z-index: 3;
+  font-size: 12px; font-weight: bold; color: #c8ffb0;
+  pointer-events: none; white-space: nowrap;
+  background: rgba(5, 8, 6, 0.55); padding: 1px 6px; border-radius: 3px;
+  text-shadow: 0 0 6px rgba(0, 0, 0, 0.9);
+}
+#hud-boss {
+  grid-column: 1 / 4; margin: 4px auto 0; width: 60%; text-align: center;
+}
+#boss-name { color: #ff3b30; font-weight: bold; font-size: 14px; }
+#boss-bar {
+  height: 8px; background: #1a1a1a; border: 1px solid #ff3b30;
+  margin-top: 2px;
+}
+#boss-fill { height: 100%; background: #ff3b30; width: 100%; }
+.hidden { display: none !important; }
+
+/* ---- Incoming panel ----
+   Hidden while playing — it used to cover the right side of the field.
+   It only shows as a centered peek overlay (tap ZOMBIE in the HUD,
+   game freezes while it is open) or as the stage-intro list. */
+#incoming {
+  display: none;
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: min(430px, 92%); max-height: 80%; overflow-y: auto; z-index: 6;
+  background: rgba(5, 8, 6, 0.95); border: 2px solid #7ee787;
+  padding: 10px 12px; font-size: 12px; pointer-events: auto;
+  box-shadow: 0 0 24px rgba(126, 231, 135, 0.35);
+}
+#incoming.open { display: block; }
+#btn-incoming-close {
+  position: absolute; top: 6px; right: 6px; font: inherit; font-size: 14px;
+  font-weight: bold; padding: 2px 9px; cursor: pointer; min-height: 32px;
+  background: rgba(5, 8, 6, 0.7); color: #ff5d5d; border: 2px solid #ff5d5d;
+}
+#btn-incoming-close:hover { background: #3a1a1a; }
+.incoming-title { color: #7ee787; font-weight: bold; margin-bottom: 4px; }
+.incoming-row { margin: 3px 0; line-height: 1.35; }
+.incoming-row .dot {
+  display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+  margin-right: 5px;
+}
+.incoming-row i { display: block; color: #9aa5b1; font-style: normal; font-size: 11px; }
+.boss-row b { color: #ff3b30; }
+
+/* ---- Stage intro: incoming list before the stage starts ---- */
+.intro-meta { color: #ffb703; font-weight: bold; margin: 6px 0 10px; font-size: 14px; }
+.intro-list {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px;
+  width: min(600px, 94%); text-align: left; font-size: 12px;
+  max-height: 52vh; overflow-y: auto; padding: 4px 2px;
+}
+
+/* ---- Overlays ---- */
+.overlay {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: safe center; text-align: center;
+  background: rgba(4, 7, 5, 0.86); padding: 18px; overflow-y: auto;
+}
+.overlay h1 {
+  margin: 0; font-size: 64px; line-height: 0.95; color: #7ee787;
+  text-shadow: 0 0 18px rgba(126, 231, 135, 0.7);
+}
+.overlay h2 { color: #ffb703; margin: 0 0 8px; font-size: 24px; }
+.howto { margin: 4px 0; font-size: 13px; color: #c8e6c0; max-width: 640px; }
+.big-btn {
+  margin-top: 16px; padding: 12px 28px; font: inherit; font-size: 18px;
+  font-weight: bold; color: #06130a; background: #7ee787; border: none;
+  cursor: pointer;
+}
+.big-btn:hover { background: #a5f2a5; }
+
+/* ---- Main menu ---- */
+#menu { display: flex; flex-direction: column; gap: 10px; align-items: center; margin-top: 16px; width: min(340px, 88%); }
+.menu-btn {
+  font: inherit; width: 100%; min-height: 48px; padding: 10px 16px; cursor: pointer;
+  background: #12200f; color: #dff5d8; border: 2px solid #7ee787;
+  font-size: 17px; font-weight: bold; text-align: center;
+}
+.menu-btn:hover { background: #1a3a18; }
+.menu-btn.primary { background: #7ee787; color: #06130a; }
+.menu-btn.primary:hover { background: #a5f2a5; }
+.menu-btn:focus-visible, .stage-row:focus-visible, .big-btn:focus-visible { outline: 2px solid #ffb703; outline-offset: 2px; }
+#best-score { color: #ffe66d; font-weight: bold; font-size: 14px; margin-top: 2px; }
+.gameover-title { color: #ff3b30 !important; text-shadow: 0 0 18px rgba(255, 59, 48, 0.7) !important; }
+.victory-title { color: #ffe66d !important; text-shadow: 0 0 18px rgba(255, 230, 109, 0.7) !important; }
+.final-line { font-size: 22px; font-weight: bold; color: #ffe66d; }
+.final-stats { color: #c8e6c0; }
+.coins-line { color: #ffb703; font-weight: bold; }
+
+/* ---- Pause menu ---- */
+#pause-menu { display: flex; flex-direction: column; gap: 10px; align-items: center; width: min(340px, 88%); }
+#pause-menu .menu-btn { min-height: 52px; }
+#draft-cards { display: flex; gap: 8px; margin: 6px 0; flex-wrap: wrap; justify-content: center; }
+/* Opaque: the HUD must not bleed through the upgrade screen. Tight
+   padding so the whole upgrade screen (draft + shop + next stage)
+   fits one viewport with no vertical scroll. */
+#overlay-draft { background: #040705; padding: 10px 14px; }
+#overlay-draft h2 { font-size: 20px; margin-bottom: 2px; }
+#overlay-draft .coins-line { margin: 2px 0 4px; font-size: 13px; }
+.draft-card {
+  font: inherit; width: 160px; padding: 8px; cursor: pointer;
+  background: #10240f; color: #dff5d8; border: 2px solid #7ee787;
+  display: flex; flex-direction: column; gap: 3px;
+}
+.draft-card:hover { background: #1a3a18; }
+.draft-card .glyph { font-size: 22px; color: #7ee787; }
+.draft-card i { font-size: 11px; color: #9aa5b1; }
+/* Throwables are relic-style cards, but with their own warm accent so
+   they never read as relics: warm dark background, amber price, and a
+   per-item border/glyph colour (set inline from the throwable's own
+   colour in buildShop). */
+#throw-cards { display: flex; gap: 10px; margin: 6px 0; flex-wrap: wrap; justify-content: center; }
+.shop-card {
+  font: inherit; width: 160px; padding: 8px; cursor: pointer;
+  background: #241a10; color: #ffe9c4; border: 2px solid #ffb703;
+  display: flex; flex-direction: column; gap: 3px;
+}
+.shop-card:hover:not(:disabled) { background: #33240f; }
+.shop-card:disabled { opacity: 0.4; cursor: default; }
+.shop-card:focus-visible { outline: 2px solid #ffb703; outline-offset: 2px; }
+.shop-card .glyph { font-size: 20px; }
+.shop-card .price { font-size: 13px; font-weight: bold; color: #ffb703; }
+.shop-card i { font-size: 11px; color: #c8a86a; }
+#shop { display: flex; flex-direction: column; gap: 5px; width: min(560px, 92%); }
+#shop h3 { color: #ffb703; margin: 4px 0 0; font-size: 14px; }
+/* Weapon upgrades in a 3-column grid, not a vertical list, so the
+   whole shop fits one screen. Repair + cooldown share one 2-column
+   row. Buttons wrap to two lines at 12px — text unchanged. */
+#weapon-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+#util-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+#weapon-grid .shop-btn, #util-grid .shop-btn { font-size: 12px; padding: 6px 8px; text-align: center; }
+.shop-btn {
+  font: inherit; font-size: 13px; padding: 8px 10px; cursor: pointer;
+  background: #1c2410; color: #ffe66d; border: 1px solid #ffb703;
+  text-align: left;
+}
+.shop-btn:hover:not(:disabled) { background: #2c3a18; }
+.shop-btn:disabled { opacity: 0.4; cursor: default; }
+.shop-btn.ghost { background: #10240f; color: #7ee787; border-color: #7ee787; }
+/* The next-stage button is the screen's primary action, so it must
+   stand out from every other button on it. Green is the theme of all
+   the other buttons, so this one is solid amber/gold (#ffb703 — the
+   coin colour): dark bold text, amber glow, bigger and centered. It is
+   the first thing the eye lands on when the shop opens. Unscoped:
+   applies in desktop and in phone-mode (the phone-mode override below
+   keeps it big there too). */
+.shop-btn.next-stage-btn {
+  margin-top: 10px; padding: 12px 12px; font-size: 16px; font-weight: bold;
+  text-align: center; background: #ffb703; color: #231a00;
+  border: 2px solid #ffe66d; box-shadow: 0 0 18px rgba(255, 183, 3, 0.5);
+}
+.shop-btn.next-stage-btn:hover:not(:disabled) { background: #ffd23e; }
+.shop-btn.next-stage-btn:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+/* Phone-mode compacts .shop-btn (font-size/padding) with a more
+   specific selector — keep the next-stage button big there too. */
+body.phone-mode .shop-btn.next-stage-btn { font-size: 16px; padding: 10px 10px; min-height: 48px; }
+
+/* ---- Game row: deploy column left of the field ---- */
+#game-row {
+  display: flex; gap: 10px; align-items: center; justify-content: center;
+}
+/* Left column: deploy picks on top, skill + throwable bars below.
+   Desktop pins it to the top of the field (align-self: flex-start)
+   and lays skill/throw side by side as two narrow mini-columns —
+   name + key numbers + price/stock only, no descriptions. */
+#left-col {
+  display: flex; flex-direction: column; gap: 8px;
+  width: 168px; flex: none; min-width: 0;
+}
+body:not(.phone-mode) #left-col { align-self: flex-start; }
+body:not(.phone-mode) #action-col { flex: none; flex-direction: row; width: 100%; }
+body:not(.phone-mode) #skill-bar, body:not(.phone-mode) #throw-bar { flex: 1; flex-direction: column; min-width: 0; }
+body:not(.phone-mode) #action-col .skill-btn, body:not(.phone-mode) #action-col .throw-btn { flex: none; min-height: 48px; padding: 6px 4px; }
+body:not(.phone-mode) #action-col .skill-btn b, body:not(.phone-mode) #action-col .throw-btn b { font-size: 11px; }
+body:not(.phone-mode) #action-col .skill-btn .cd, body:not(.phone-mode) #action-col .throw-btn .count { font-size: 13px; }
+body:not(.phone-mode) #action-col .skill-btn .cost { font-size: 11px; }
+body:not(.phone-mode) #action-col .skill-btn i, body:not(.phone-mode) #action-col .throw-btn i { display: none; }
+#deploy-bar {
+  display: flex; flex-direction: column; gap: 6px;
+  width: 168px; flex: none;
+}
+.deploy-btn {
+  font: inherit; min-height: 44px; padding: 5px 8px; cursor: pointer;
+  background: #12200f; color: #dff5d8; border: 2px solid #2b3a2b;
+  display: flex; flex-direction: column; gap: 0; text-align: left;
+}
+.deploy-btn b { font-size: 12px; color: #7ee787; }
+.deploy-btn .cost { color: #ffb703; font-size: 11px; font-weight: bold; }
+.deploy-btn i { display: none; }
+.deploy-btn.selected { border-color: #7ee787; background: #1a3a18; }
+.deploy-btn.cant { opacity: 0.55; }
+
+/* ---- Bottom bar: selected-soldier info only, one slim line ---- */
+#bottombar {
+  width: min(96vw, 960px);
+  display: flex; gap: 10px; align-items: stretch; justify-content: center;
+}
+#action-col { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+#skill-bar { display: flex; gap: 6px; }
+.skill-btn {
+  font: inherit; flex: 1; padding: 7px 6px; cursor: pointer;
+  background: #241a08; color: #ffe66d; border: 2px solid #ffb703;
+  display: flex; flex-direction: column; gap: 2px; text-align: left;
+}
+.skill-btn b { font-size: 13px; }
+.skill-btn .cd { font-size: 15px; font-weight: bold; }
+.skill-btn .cost { font-size: 12px; font-weight: bold; color: #ffb703; }
+.skill-btn i { font-size: 10px; color: #c8a86a; font-style: normal; }
+.skill-btn:not(.ready) { opacity: 0.6; }
+.skill-btn.cant { opacity: 0.45; }
+.skill-btn.cant .cost { color: #ff5d5d; }
+#throw-bar { display: flex; gap: 6px; }
+.throw-btn {
+  font: inherit; flex: 1; min-height: 44px; padding: 7px 6px; cursor: pointer;
+  background: #2a1210; color: #ffd9c2; border: 2px solid #ff6b35;
+  display: flex; flex-direction: column; gap: 2px; text-align: left;
+}
+.throw-btn b { font-size: 13px; }
+.throw-btn .count { font-size: 15px; font-weight: bold; color: #ffb703; }
+.throw-btn i { font-size: 10px; color: #d8a184; font-style: normal; }
+.throw-btn.empty { opacity: 0.45; }
+.throw-btn.armed { border-color: #ffe66d; background: #4a2c08; box-shadow: 0 0 10px rgba(255, 230, 109, 0.5); }
+.deploy-btn:focus-visible, .skill-btn:focus-visible, .throw-btn:focus-visible, #btn-incoming-hud:focus-visible, #btn-incoming-close:focus-visible, #btn-intro-start:focus-visible { outline: 2px solid #ffb703; outline-offset: 2px; }
+#selected-info {
+  font-size: 12px; color: #c8e6c0;
+  display: flex; align-items: center; min-height: 28px;
+}
+#selected-info button {
+  font: inherit; font-size: 12px; cursor: pointer;
+  background: #3a1a1a; color: #ffb3ab; border: 1px solid #ff5d5d;
+  padding: 3px 8px; margin-left: 4px;
+}
+
+/* Menu screens stay clean: no control bars until a run starts. The
+   whole left column (deploy + skills/throws) hides as one — and the
+   bars are hidden directly too, so their computed display reads none. */
+#wrap.menu-mode #left-col,
+#wrap.menu-mode #deploy-bar,
+#wrap.menu-mode #action-col,
+#wrap.menu-mode #bottombar { display: none !important; }
+
+#status { min-height: 18px; font-size: 13px; color: #9aa5b1; margin: 0; text-align: center; }
+#selftest { font-size: 11px; color: #666; margin: 0; }
+
+/* ---- How-to panel ---- */
+.howto-panel { text-align: left; max-width: 560px; width: 92%; font-size: 13px; line-height: 1.5; }
+.howto-panel h3 { color: #ffb703; margin: 12px 0 2px; font-size: 14px; }
+.howto-panel p { margin: 2px 0; color: #c8e6c0; }
+
+/* ---- Map cards on the main menu ---- */
+#map-list { display: flex; gap: 8px; width: min(620px, 94%); margin-top: 12px; }
+.map-card {
+  font: inherit; flex: 1; min-width: 0; padding: 10px 10px; cursor: pointer;
+  background: #12200f; color: #dff5d8; border: 2px solid #2b3a2b;
+  display: flex; flex-direction: column; gap: 3px; text-align: left;
+}
+.map-card:hover:not(:disabled) { border-color: #7ee787; background: #1a3a18; }
+.map-card b { font-size: 14px; color: #7ee787; }
+.map-card i { font-size: 11px; color: #9aa5b1; font-style: normal; line-height: 1.3; }
+.map-card span { font-size: 11px; color: #c8e6c0; }
+.map-card .map-bosses { color: #ff9f9f; font-weight: bold; }
+.map-card .map-prog { color: #ffb703; font-weight: bold; }
+.map-card.locked { opacity: 0.5; cursor: default; }
+.map-card.locked .map-prog { color: #9aa5b1; }
+.map-card:focus-visible { outline: 2px solid #ffb703; outline-offset: 2px; }
+
+/* ---- Stage select ---- */
+#stage-list { display: flex; flex-direction: column; gap: 8px; width: min(520px, 92%); margin: 8px 0; }
+.stage-group {
+  display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline;
+  margin-top: 8px; padding: 6px 10px; background: #0e1a0c;
+  border: 1px solid #2b3a2b; color: #c8e6c0; font-size: 12px;
+}
+.stage-group b { color: #ffb703; font-size: 14px; }
+.stage-group .stage-group-prog { margin-left: auto; color: #7ee787; font-weight: bold; }
+.stage-row {
+  font: inherit; display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 10px 12px; cursor: pointer; text-align: left;
+  background: #12200f; color: #dff5d8; border: 2px solid #2b3a2b;
+}
+.stage-row:hover:not(:disabled) { border-color: #7ee787; background: #1a3a18; }
+.stage-row .stage-num { color: #7ee787; font-weight: bold; font-size: 18px; min-width: 34px; }
+.stage-row .stage-name { flex: 1; font-weight: bold; font-size: 15px; }
+.stage-row .stage-tag { font-size: 12px; color: #ffb703; font-weight: bold; }
+.stage-row .stage-tag.boss { color: #ff3b30; }
+.stage-row .stage-tag.done { color: #7ee787; }
+.stage-row.locked { opacity: 0.45; cursor: default; }
+
+/* ---- Guided hint bar ---- */
+#hint {
+  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+  max-width: 92%; padding: 9px 14px; cursor: pointer; z-index: 5;
+  background: rgba(5, 10, 6, 0.92); border: 2px solid #7ee787; color: #dff5d8;
+  font-size: 14px; line-height: 1.4; text-align: center;
+  box-shadow: 0 0 14px rgba(126, 231, 135, 0.45);
+}
+#hint .hint-tag { color: #ffb703; font-weight: bold; }
+
+/* ---- Rotate hint: portrait phones only, dismissible, never blocks play ----
+   PHONE-MODE ONLY (test build): every phone-specific rule in this file
+   lives under body.phone-mode. The real game never has that class, so it
+   always renders the desktop layout — that is the submitted build. The
+   test build adds class="phone-mode" to the body tag (patch P9) and keeps the
+   phone layout + phone viewport. */
+#rotate-hint {
+  display: none;
+  width: 100%; box-sizing: border-box;
+  align-items: center; justify-content: center; gap: 8px;
+  background: #12200f; border-bottom: 2px solid #7ee787;
+  color: #dff5d8; font-size: 12px; line-height: 1.35; text-align: center;
+  padding: 6px 10px;
+}
+#rotate-hint .rotate-icon { font-size: 18px; color: #7ee787; flex: none; }
+#btn-rotate-dismiss {
+  font: inherit; flex: none; min-height: 40px; min-width: 40px; padding: 2px 8px;
+  cursor: pointer; background: transparent; color: #ff5d5d; border: 2px solid #ff5d5d;
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  body.phone-mode #rotate-hint:not(.dismissed) { display: flex; }
+}
+
+/* No text selection or long-press callout on the play controls. */
+#stage, #left-col, #bottombar, #hud { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+
+@media (max-width: 760px) {
+  body.phone-mode .overlay h1 { font-size: 44px; }
+  body.phone-mode .intro-list { grid-template-columns: 1fr; font-size: 13px; max-height: 48vh; }
+  body.phone-mode #incoming { width: min(430px, 94%); }
+  body.phone-mode #game-row { flex-direction: column; }
+  body.phone-mode #left-col { order: 2; width: 100%; }
+  body.phone-mode #deploy-bar { flex-direction: row; flex-wrap: wrap; width: 100%; }
+  body.phone-mode .deploy-btn { flex: 1 1 30%; min-width: 0; min-height: 52px; }
+  body.phone-mode .deploy-btn b { font-size: 10px; }
+  body.phone-mode .deploy-btn .cost { font-size: 10px; }
+  /* Portrait phones: HUD must fit one narrow field — shrink, let the right
+     side wrap instead of overflowing. */
+  body.phone-mode #hud { padding: 6px 8px; font-size: 12px; }
+  body.phone-mode #hud-score { font-size: 22px; }
+  body.phone-mode #hud-chain { font-size: 12px; min-height: 15px; }
+  body.phone-mode #hud-right { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; }
+  body.phone-mode #hud-stage, body.phone-mode #hud-coins { margin-left: 6px; }
+  body.phone-mode #btn-pause-hud, body.phone-mode #btn-incoming-hud { min-height: 40px; margin-left: 4px; padding: 2px 8px; font-size: 12px; }
+  body.phone-mode #bottombar { flex-wrap: wrap; }
+  body.phone-mode #action-col { width: 100%; }
+  body.phone-mode .skill-btn i, body.phone-mode .throw-btn i { display: none; }
+  body.phone-mode .skill-btn, body.phone-mode .throw-btn { min-height: 48px; }
+  body.phone-mode #selected-info { width: 100%; }
+  body.phone-mode .menu-btn { min-height: 52px; font-size: 16px; }
+  body.phone-mode #map-list { flex-direction: column; }
+  body.phone-mode .map-card { padding: 10px 12px; }
+  body.phone-mode .map-card b { font-size: 15px; }
+  body.phone-mode .map-card i, body.phone-mode .map-card span { font-size: 12px; }
+  body.phone-mode .stage-row { padding: 12px 10px; }
+  body.phone-mode .stage-row .stage-name { font-size: 14px; }
+  body.phone-mode #hint { font-size: 13px; bottom: 6px; }
+  body.phone-mode .howto-panel { font-size: 14px; }
+}
+
+/* ---- Portrait phones: menus and upgrade screens break out of the
+   short field and cover the whole viewport, so nothing is cut off.
+   Play itself is untouched — only the overlays go full-screen. ---- */
+@media (max-width: 760px) and (orientation: portrait) {
+  body.phone-mode .overlay {
+    position: fixed; inset: 0; z-index: 20;
+    justify-content: flex-start;
+    background: #040705;
+    padding: 16px 14px;
+  }
+  body.phone-mode #incoming {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    max-height: 86%;
+  }
+  body.phone-mode .overlay h1 { font-size: 40px; }
+  body.phone-mode #menu { width: min(340px, 92%); gap: 8px; }
+  body.phone-mode .menu-btn { min-height: 48px; font-size: 16px; }
+  body.phone-mode .map-card { padding: 8px 10px; }
+  body.phone-mode .map-card b { font-size: 14px; }
+  body.phone-mode .map-card i, body.phone-mode .map-card span { font-size: 11px; }
+  /* Draft/shop: compact cards so the upgrade fits with little scroll. */
+  body.phone-mode #draft-cards { gap: 8px; }
+  /* Portrait phones: 3 narrow cards in one row (3×110 + gaps fits
+     the 362px overlay) so the draft stays one row tall. */
+  body.phone-mode .draft-card { width: 110px; padding: 6px; }
+  body.phone-mode .draft-card .glyph { font-size: 18px; }
+  body.phone-mode .draft-card i { font-size: 10px; }
+  body.phone-mode #overlay-draft { padding: 10px 12px; }
+  body.phone-mode #overlay-draft h2 { font-size: 18px; margin-bottom: 2px; }
+  body.phone-mode #overlay-draft .coins-line { font-size: 12px; margin: 2px 0 4px; }
+  body.phone-mode #shop { width: min(560px, 96%); }
+  body.phone-mode .shop-btn { font-size: 13px; padding: 9px 10px; min-height: 44px; }
+  /* Same 3-column weapon grid as desktop, tighter text. */
+  body.phone-mode #weapon-grid .shop-btn, body.phone-mode #util-grid .shop-btn { font-size: 11px; padding: 5px 6px; }
+  body.phone-mode .shop-card { width: 110px; padding: 6px; }
+  body.phone-mode .shop-card .glyph { font-size: 18px; }
+  body.phone-mode .shop-card i { font-size: 10px; }
+}
+
+
+/* ---- Phones in landscape: the whole game must fit the viewport ----
+   A landscape phone (e.g. 844x390) is wider than 760px, so the desktop
+   layout used to apply: deploy column + 810px field = 988px wide and a
+   page that scrolls. Here the field is sized by HEIGHT instead, the
+   deploy column stays left but compact, and the bottom bar becomes one
+   compact row — no page scroll, everything reachable by thumb. */
+@media (orientation: landscape) and (max-height: 500px) {
+  /* Size-based only (no pointer test), so this holds in every browser
+     and in plain screenshots: short landscape = phone layout. The
+     action bar moves to a slim column on the right (it used to be a
+     full-width strip under the field, which shrank the field). */
+  body.phone-mode #wrap { height: 100dvh; min-height: 0; overflow: hidden; padding: 4px; gap: 6px;
+    display: grid; grid-template-columns: auto auto; grid-template-rows: minmax(0, 1fr);
+    align-items: stretch; justify-content: center; }
+  body.phone-mode #status, body.phone-mode #selftest { display: none; }
+  body.phone-mode #game-row { grid-column: 1; grid-row: 1; flex: none; min-height: 0; min-width: 0; width: auto; gap: 6px; }
+  body.phone-mode #stage { width: auto; height: 100%; min-height: 0; max-width: none; }
+  body.phone-mode #deploy-bar { width: 104px; overflow-y: auto; gap: 4px; }
+  body.phone-mode .deploy-btn { min-height: 36px; padding: 3px 6px; }
+  body.phone-mode .deploy-btn b { font-size: 11px; }
+  body.phone-mode .deploy-btn .cost { font-size: 10px; }
+  /* The left column holds deploy + action side by side now; the
+     bottom bar holds only the (hidden) selected-info, so hide it. */
+  body.phone-mode #left-col { flex-direction: row; gap: 6px; width: auto; flex: none; }
+  body.phone-mode #bottombar { display: none; }
+  body.phone-mode #action-col { flex-direction: column; gap: 6px; justify-content: center; width: 118px; flex: none; }
+  body.phone-mode #skill-bar, body.phone-mode #throw-bar { flex: none; flex-direction: column; }
+  body.phone-mode .skill-btn, body.phone-mode .throw-btn { min-height: 48px; padding: 4px 6px; }
+  /* No descriptions in the slim side column — names + numbers only,
+     or the six buttons overflow the short viewport. */
+  body.phone-mode .skill-btn i, body.phone-mode .throw-btn i { display: none; }
+  body.phone-mode .skill-btn b, body.phone-mode .throw-btn b { font-size: 11px; }
+  body.phone-mode .skill-btn .cd, body.phone-mode .throw-btn .count { font-size: 13px; }
+  body.phone-mode #selected-info { display: none; }
+  body.phone-mode #hud { padding: 4px 8px; font-size: 11px; }
+  body.phone-mode #hud-score { font-size: 20px; }
+  body.phone-mode #hud-chain { font-size: 11px; min-height: 14px; }
+  body.phone-mode #hud-boss { width: 50%; margin-top: 2px; }
+  body.phone-mode #btn-pause-hud, body.phone-mode #btn-incoming-hud { min-height: 36px; margin-left: 6px; padding: 2px 8px; font-size: 12px; }
+  body.phone-mode #btn-incoming-hud { font-size: 11px; }
+  /* Menus live inside the short stage overlay — compact them so they
+     stay usable without endless scrolling. Opaque background here: on
+     the short landscape stage the dimmed HUD would bleed through. */
+  body.phone-mode .overlay { padding: 8px; background: #040705; }
+  body.phone-mode .overlay h1 { font-size: 28px; }
+  body.phone-mode .overlay h2 { font-size: 18px; margin-bottom: 4px; }
+  body.phone-mode #menu { display: grid; grid-template-columns: 1fr 1fr; width: min(420px, 92%); gap: 6px; }
+  body.phone-mode .menu-btn { min-height: 36px; font-size: 13px; padding: 5px 8px; }
+  body.phone-mode #best-score { grid-column: 1 / 3; }
+  body.phone-mode #map-list { flex-direction: row; flex-wrap: wrap; overflow-x: visible; width: min(560px, 96%); margin-top: 6px; justify-content: center; }
+  body.phone-mode .map-card { flex: 1 0 100px; padding: 5px 6px; }
+  body.phone-mode .map-card b { font-size: 11px; }
+  body.phone-mode .map-card i, body.phone-mode .map-card span { font-size: 9px; }
+  body.phone-mode .howto-panel { font-size: 12px; }
+  body.phone-mode .howto-panel h3 { font-size: 13px; margin: 8px 0 2px; }
+  body.phone-mode .intro-list { max-height: 38vh; font-size: 11px; }
+  body.phone-mode .intro-meta { font-size: 12px; margin: 4px 0 6px; }
+  body.phone-mode .big-btn { margin-top: 10px; padding: 8px 20px; font-size: 15px; }
+  body.phone-mode #stage-list { gap: 6px; }
+  body.phone-mode .stage-row { padding: 6px 10px; }
+  body.phone-mode .stage-row .stage-num { font-size: 15px; }
+  body.phone-mode .stage-row .stage-name { font-size: 13px; }
+  body.phone-mode #overlay-draft { padding: 8px; }
+  body.phone-mode #overlay-draft h2 { font-size: 16px; margin-bottom: 2px; }
+  body.phone-mode #overlay-draft .coins-line { font-size: 12px; margin: 2px 0 4px; }
+  body.phone-mode .draft-card { width: 130px; padding: 6px; }
+  body.phone-mode .draft-card .glyph { font-size: 18px; }
+  body.phone-mode .shop-btn { font-size: 12px; padding: 6px 8px; }
+  body.phone-mode #weapon-grid .shop-btn, body.phone-mode #util-grid .shop-btn { font-size: 11px; padding: 4px 6px; }
+  body.phone-mode .shop-card { width: 130px; padding: 6px; }
+  body.phone-mode .shop-card .glyph { font-size: 18px; }
+  body.phone-mode .shop-card i { font-size: 10px; }
+  body.phone-mode #hint { font-size: 12px; bottom: 4px; padding: 6px 10px; }
+}
+
+/* Narrow landscape phones (e.g. 736px wide): size the field by the
+   width that is left after the two side columns, so nothing overflows. */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 780px) {
+  body.phone-mode #deploy-bar { width: 88px; }
+  body.phone-mode #bottombar { display: none; }
+  body.phone-mode #action-col { width: 100px; }
+  body.phone-mode #game-row { flex: 1; min-width: 0; }
+  body.phone-mode #stage { width: 100%; height: auto; max-height: 100%; }
+  body.phone-mode .skill-btn, body.phone-mode .throw-btn { min-height: 44px; }
+}

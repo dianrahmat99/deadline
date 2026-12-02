@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Desktop-only submit build: the viewport is fixed at 1200px wide so a
+     phone browser scales the whole desktop layout to fit (pinch-zoom
+     stays available). Desktop browsers ignore this tag. The test build
+     restores the phone viewport (patch P9 in build-deadline-test.cjs). -->
+<meta name="viewport" content="width=1200">
+<meta name="theme-color" content="#05070a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>DEADLINE — 50 Stages, 5 Maps of Soldiers vs Zombies</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="wrap">
+  <!-- Portrait phones: friendly nudge to rotate — dismissible, never blocks play. -->
+  <div id="rotate-hint" role="status">
+    <span class="rotate-icon" aria-hidden="true">⟳</span>
+    <span>Rotate your phone to landscape for a wider field — portrait play still works.</span>
+    <button id="btn-rotate-dismiss" aria-label="Dismiss the rotate hint">✕</button>
+  </div>
+  <div id="game-row">
+    <!-- Left column: deploy picks on top (pinned to the top of the
+         field), skill + throwable bars side by side below them. -->
+    <div id="left-col">
+      <div id="deploy-bar"></div>
+      <div id="action-col">
+        <div id="skill-bar"></div>
+        <div id="throw-bar"></div>
+      </div>
+    </div>
+    <div id="stage">
+    <canvas id="game" width="960" height="640" aria-label="DEADLINE: deploy soldiers, hold the line against the zombie horde, survive 50 stages across 5 maps"></canvas>
+
+    <!-- HUD: score at the top, base HP in a corner, map + stage number, coins, chain. Owned relics are effects-only and never shown here. -->
+    <div id="hud">
+      <div id="hud-left"><span id="hud-base" aria-label="Base HP">BASE 100/100</span></div>
+      <div id="hud-center"><span id="hud-score">0</span><span id="hud-chain"></span></div>
+      <div id="hud-right"><span id="hud-stage">MAP 1 · STAGE 1/50</span><span id="hud-coins">◉ 140</span><button id="btn-incoming-hud" aria-label="See the incoming zombies">☰ ZOMBIE</button><button id="btn-pause-hud" aria-label="Pause">II</button></div>
+      <div id="hud-boss" class="hidden"><span id="boss-name"></span><div id="boss-bar"><div id="boss-fill"></div></div></div>
+    </div>
+
+    <!-- Kill/remaining counter: pinned to the field's bottom-right corner
+         (direct child of #stage, NOT in the HUD grid) — small, never
+         blocks taps on the field. -->
+    <div id="hud-kills"><span id="hud-kills-text">☠ 0 KILLED · 0 LEFT</span></div>
+
+    <!-- Incoming-enemy panel: hidden while playing — tap the ZOMBIE
+         button in the HUD to peek at it (the game freezes while open). -->
+    <div id="incoming">
+      <button id="btn-incoming-close" aria-label="Close the zombie panel">✕</button>
+      <div class="incoming-title">INCOMING — <span id="incoming-stage">MAP 1 · STAGE 1</span></div>
+      <div id="incoming-list"></div>
+    </div>
+
+    <!-- Stage intro: the incoming list, shown only before a stage
+         starts — the player reads it, then taps MULAI STAGE. -->
+    <div id="overlay-intro" class="overlay hidden">
+      <h2 id="intro-title">STAGE 1 — FIRST LIGHT</h2>
+      <p id="intro-meta" class="intro-meta">MAP 1 · NIGHT FIELD · DIFFICULTY: EASY</p>
+      <div id="intro-list" class="intro-list"></div>
+      <button id="btn-intro-start" class="big-btn">▶ START STAGE</button>
+    </div>
+
+    <!-- Guided hint bar (stage tutorials, tap to dismiss). -->
+    <div id="hint" class="hidden" role="status"></div>
+
+    <!-- Title screen. -->
+    <div id="overlay-title" class="overlay">
+      <h1>DEAD<br>LINE</h1>
+      <!-- No tagline under the title: the title screen stays clean. -->
+      <div id="menu">
+        <button id="btn-start" class="menu-btn primary" aria-label="Start a new run from stage 1">▶ START</button>
+        <button id="btn-stages" class="menu-btn" aria-label="Choose a map">▤ SELECT MAP</button>
+        <button id="btn-howto" class="menu-btn" aria-label="Open the how-to panel">? HOW TO PLAY</button>
+        <button id="btn-sound" class="menu-btn" aria-label="Toggle sound on or off">♪ SOUND: ON</button>
+        <div id="best-score" class="hidden">BEST SCORE: <b id="best-score-value">0</b></div>
+      </div>
+    </div>
+
+    <!-- Map picker: the 5 maps live here, inside the choice screen —
+         not on the main menu. Tap a map to see its 10 stages. -->
+    <div id="overlay-maps" class="overlay hidden">
+      <h2>SELECT MAP</h2>
+      <div id="map-list" aria-label="Choose a map"></div>
+      <button id="btn-maps-back" class="big-btn">← BACK</button>
+    </div>
+
+    <!-- How to play, opened from the menu. -->
+    <div id="overlay-howto" class="overlay hidden">
+      <h2>HOW TO PLAY</h2>
+      <div class="howto-panel">
+        <h3>GOAL</h3>
+        <p>Hold the base for <b>50 stages</b> across <b>5 maps</b>. Zombies come from the right — if they reach the base wall, the base loses HP. Base HP at zero = game over.</p>
+        <h3>MAPS</h3>
+        <p><b>MAP 1 — NIGHT FIELD</b> (stage 1–10, kill coins ×1) · <b>MAP 2 — RUINED CITY</b> (stage 11–20, stronger &amp; faster zombies, kill coins ×2) · <b>MAP 3 — POISON SWAMP</b> (stage 21–30, the fiercest horde yet, kill coins ×3) · <b>MAP 4 — FROZEN CITY</b> (stage 31–40, thicker zombies, kill coins ×4) · <b>MAP 5 — HEART OF DARKNESS</b> (stage 41–50, the final &amp; thickest horde, kill coins ×5). Clear a map to unlock the next one. Shop prices never change, so on later maps you can buy more.</p>
+        <h3>DIFFICULTY RISES EVERY STAGE</h3>
+        <p>The higher the stage, the harder it gets: zombie HP, walk speed, wave size, and spawn rate all climb a little from stage 1 to 50 — stage 50 is far heavier than stage 1. At the start of every stage, the intro screen shows the zombies coming + <b>DIFFICULTY: EASY / NORMAL / TOUGH / HARD / EXTREME</b> for that stage. Zombies also get thicker per map (HP ×1 on map 1, ×1.25 on map 2, ×1.5 on map 3, ×1.8 on map 4, ×2.1 on map 5). Balance weapon upgrades, relics, and throwables — hard, but winnable with the right strategy.</p>
+        <h3>ZOMBIES</h3>
+        <p>23 types, each map has its own — check the zombie list at the start of a stage (or tap the ZOMBIE button in the HUD while playing) for counters. <b>Map 1:</b> Leaper (leaps forward), Splitter (splits into 2 Mites on death). <b>Map 2:</b> Juggernaut (thick armor, counter with Sniper), Mortar (lobs acid from far away), Rager (faster when hurt). <b>Map 3:</b> Regenerator (heals itself), Swarmer (faster in packs), Bloater (big explosion on death). <b>Map 4:</b> Blinker (blinks forward), Shieldbearer (protects nearby zombies), Freezer (ice shots slow soldiers). <b>Map 5:</b> Voidwalker (phases out — bullets pass through, use bombs &amp; molotovs), Summoner (summons shamblers), Reaper (deadly first slash).</p>
+        <h3>DEPLOY SOLDIERS</h3>
+        <p>Pick a soldier <b>(Q/W/E/R/T/Y/U/I/O)</b>, then tap an empty lane. Soldiers shoot on their own. Click a soldier to move it to another lane or sell it.</p>
+        <h3>SOLDIERS</h3>
+        <p><b>Rifleman</b> — cheap all-rounder · <b>Shotgunner</b> — close range · <b>Sniper</b> — the armor answer · <b>LMG</b> — rapid fire · <b>Flamethrower</b> — beats armor &amp; crawlers. <b>New weapons every map:</b> <b>Grenadier (Y)</b> — area grenades, unlocked on Map 2 · <b>Railgunner (U)</b> — one rail slug through a whole lane, unlocked on Map 3 · <b>Cryogunner (I)</b> — ice shots that slow zombies, unlocked on Map 4 · <b>RPG (O)</b> — big explosive rockets, unlocked on Map 5 — the strongest weapon in the game.</p>
+        <h3>SKILLS</h3>
+        <p><b>1 Airstrike</b> — bombs on a zombie cluster · <b>2 Freeze</b> — slow the horde for 4 seconds · <b>3 Barricade</b> — a 350 HP wall in the busiest lane. Every skill use costs <b>100 coins</b>: cooldown Airstrike 40 seconds, Freeze 30 seconds, Barricade 50 seconds. Skill buttons show the price — if you cannot afford it, the button is greyed out.</p>
+        <h3>THROWABLES</h3>
+        <p><b>BOMB (4)</b> — grenade, 150 area damage · <b>MOLOTOV (5)</b> — fire zone for 5 seconds, 25 damage per second · <b>ATOM BOMB (6)</b> — atom blast, 250 area damage, huge radius, hits 3 lanes. Buy them in the between-stage shop with coins, then press 4/5/6 or tap the button and tap the field to throw.</p>
+        <h3>COINS &amp; SHOP</h3>
+        <p>Dead zombies = coins. Between stages: pick 1 relic, upgrade weapons (+35% damage per tier — applies to all 9 weapons, including ones newly unlocked on that map), buy throwables (BOMB / MOLOTOV / ATOM BOMB), repair the base.</p>
+        <h3>RELICS — STRONGER EVERY MAP</h3>
+        <p>The same relic gets stronger when drafted on a higher map (draft cards show the numbers already scaled for the next map). <b>AP Rounds</b> +25/30/35/40/45% damage · <b>Rapid Trigger</b> +20/25/30/35/40% fire rate · <b>Long Barrels</b> +20/25/30/35/40% range · <b>War Bonds</b> +30/35/40/45/50% coins · <b>Adrenaline</b> skill recharge 25/30/35/40/45% faster · <b>Barbed Wire</b> horde 15/20/25/30/35% slower · <b>Lucky Scope</b> crit 10/12/14/16/18% · <b>Reinforced Plating</b> base +40/50/60/70/80 max HP · <b>Field Rations</b> soldiers heal 5/6/7/8/9 HP per second. <b>Chain Rounds</b> (+2 chain), <b>High Explosive</b> (+1 Airstrike bomb) and <b>Deep Freeze</b> (FREEZE +2 seconds) never change — their bonus already grows as the game goes on.</p>
+        <h3>CHAIN</h3>
+        <p>Keep killing without losing a soldier — CHAIN rises, each kill pays score × chain. If a soldier dies, the chain drops by half.</p>
+        <h3>BOSSES</h3>
+        <p>10 bosses, one mid-map &amp; one at the end of each map: Map 1 — stage 5 <b>ABOMINATION</b>, stage 10 <b>DOOMBRINGER</b>; Map 2 — stage 15 <b>PLAGUEBORN</b>, stage 20 <b>DREADNOUGHT</b>; Map 3 — stage 25 <b>GRAVEKEEPER</b>, stage 30 <b>THE PALE KING</b>; Map 4 — stage 35 <b>FROSTMAW</b>, stage 40 <b>GLACIER KING</b>; Map 5 — stage 45 <b>VOIDLORD</b>, stage 50 <b>THE DARK ONE</b> (final boss). At 50% HP they enrage: faster &amp; fiercer, with new attacks. Save Airstrikes &amp; throwables for phase 2.</p>
+        <h3>DEFEAT</h3>
+        <p>Base HP at zero = game over. The <b>RETRY — STAGE n</b> button (or press <b>R</b>) replays the stage you lost — not stage 1. One retry = a fresh run from that stage: relics, weapon tiers, and throwables start from zero, starting coins match the stage.</p>
+        <h3>PAUSE</h3>
+        <p>Press <b>P</b> or the <b>II</b> button in the HUD to pause — the game fully stops. Pause menu: <b>RESUME</b> (keep playing), <b>RESTART</b> (restart the run from this run's starting stage), <b>SOUND</b> on/off, <b>BACK TO MENU</b> (leave the run — cleared stages stay saved).</p>
+        <h3>CONTROLS</h3>
+        <p><b>P</b> pause · <b>M</b> mute · <b>R</b> retry the lost stage · <b>Enter</b> start.</p>
+      </div>
+      <button id="btn-howto-back" class="big-btn">← BACK</button>
+    </div>
+
+    <!-- Stage select for one map, opened from the map picker. -->
+    <div id="overlay-stages" class="overlay hidden">
+      <h2 id="stages-title">SELECT STAGE</h2>
+      <div id="stage-list"></div>
+      <button id="btn-stages-back" class="big-btn">← BACK TO MAPS</button>
+    </div>
+
+    <!-- Between-stage relic draft + shop. -->
+    <div id="overlay-draft" class="overlay hidden">
+      <h2>STAGE <span id="draft-stage">2</span> — CHOOSE A RELIC</h2>
+      <p class="coins-line">Coins banked: <b id="draft-coins">0</b></p>
+      <div id="draft-cards"></div>
+      <div id="shop"></div>
+    </div>
+
+    <!-- Game over: final score, stage, kills, best chain. -->
+    <div id="overlay-gameover" class="overlay hidden">
+      <h1 class="gameover-title">THE LINE FELL</h1>
+      <p class="final-line">FINAL SCORE <span id="final-score">0</span></p>
+      <p class="final-stats">Stage <span id="final-stage">1</span> · <span id="final-kills">0</span> kills · Best chain <span id="final-chain">x0</span></p>
+      <button id="btn-restart" class="big-btn">↻ RETRY (R)</button>
+    </div>
+
+    <!-- Victory: cleared all 50 stages across 5 maps. -->
+    <div id="overlay-victory" class="overlay hidden">
+      <h1 class="victory-title">LINE HELD!</h1>
+      <p class="final-line">FINAL SCORE <span id="victory-score">0</span></p>
+      <p class="final-stats" id="victory-stats"><span id="victory-kills">0</span> kills · all 50 stages cleared · all 10 bosses down · 5 maps cleared</p>
+      <button id="btn-restart-victory" class="big-btn">↻ PLAY AGAIN (R)</button>
+    </div>
+
+    <!-- Pause: full menu — resume, restart, sound, quit to menu. -->
+    <div id="overlay-pause" class="overlay hidden">
+      <h2>PAUSED</h2>
+      <div id="pause-menu">
+        <button id="btn-resume" class="menu-btn primary">▶ RESUME (P)</button>
+        <button id="btn-pause-restart" class="menu-btn">↻ RESTART</button>
+        <button id="btn-pause-sound" class="menu-btn">♪ SOUND: ON</button>
+        <button id="btn-pause-quit" class="menu-btn">← BACK TO MENU</button>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <!-- Bottom bar: selected-soldier info only, one slim line under the field. -->
+  <div id="bottombar">
+    <div id="selected-info"></div>
+  </div>
+
+  <p id="status" role="status" aria-live="polite"></p>
+  <p id="selftest"></p>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
